@@ -2,7 +2,7 @@
 <html lang="zh-CN"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>松间听雪 · 佛光寺东大殿</title>
 <meta name="theme-color" content="#192027"><link rel="icon" href="data:,">
-<link rel="preload" href="assets/poster.jpg" as="image"><link rel="stylesheet" href="style.css">
+<link rel="preload" href="assets/moon-court.jpg" as="image"><link rel="stylesheet" href="style.css?v=moon1214">
 <script type="importmap">{"imports":{"three":"./vendor/three/build/three.module.js","three/addons/":"./vendor/three/examples/jsm/"}}</script>
 </head><body>
 <svg aria-hidden="true" class="defs" xmlns="http://www.w3.org/2000/svg"><defs>
@@ -22,17 +22,17 @@
 <div id="photo"></div><canvas id="dust"></canvas>
 <div id="headline"><div class="script"><h1><img src="assets/title.png" alt="松间听雪"></h1><b class="stamp">佛光</b></div><p><i></i>五台山 · 佛光寺东大殿<i></i></p></div>
 <div class="enter"><button id="start"><span>进入漫游</span><svg><use href="#arrow"/></svg></button><div class="status" id="status" role="status"></div><div id="progress"><i></i></div></div>
-<div class="plate"><span id="number">01</span><i></i><span id="photoName">雪中东大殿</span></div>
+<div class="plate"><span id="number">01</span><i></i><span id="photoName">月照雪院</span></div>
 <div class="gallery"><button id="prev" title="上一张" aria-label="上一张"><svg><use href="#arrow"/></svg></button><div id="bars"><button aria-label="雪中东大殿"></button><button aria-label="殿内彩塑"></button><button aria-label="霜瓦飞檐"></button></div><button id="next" title="下一张" aria-label="下一张"><svg><use href="#arrow"/></svg></button></div>
 </section>
 <header><button id="home" title="返回封面"><svg><use href="#temple"/></svg><strong>佛光寺</strong><span>东大殿</span></button>
-<div class="tools"><button id="music" aria-pressed="false" title="播放音乐"><svg><use href="#sound"/></svg></button><button id="snow" aria-pressed="true" title="关闭落雪"><svg><use href="#snowflake"/></svg></button><button id="guide" title="操作指南"><svg><use href="#helpicon"/></svg></button><button id="screen" title="全屏"><svg><use href="#expand"/></svg></button></div></header>
+<div class="tools"><button id="moon" aria-pressed="true" title="切换至日景"><svg viewBox="0 0 24 24"><path d="M20.7 14.2A9 9 0 0 1 9.8 3.3 9 9 0 1 0 20.7 14.2Z"/></svg><span>月夜</span></button><button id="music" aria-pressed="false" title="播放音乐"><svg><use href="#sound"/></svg></button><button id="snow" aria-pressed="true" title="关闭落雪"><svg><use href="#snowflake"/></svg></button><button id="guide" title="操作指南"><svg><use href="#helpicon"/></svg></button><button id="screen" title="全屏"><svg><use href="#expand"/></svg></button></div></header>
 <section id="hud" hidden><div id="hint"></div><div id="focus" hidden></div><div id="message" role="status"></div>
 <footer><button id="fly"><svg><use href="#walk"/></svg><span>步行</span></button><nav aria-label="快速到达"></nav><button id="clean" title="隐藏界面"><svg><use href="#expand"/></svg><span>净景</span></button></footer>
 <button id="restore" hidden title="显示界面"><svg><use href="#back"/></svg></button>
 </section>
-<dialog id="instructions"><button class="x" aria-label="关闭"><svg><use href="#close"/></svg></button><small>佛光寺　／　松间听雪</small><h2>漫游指南</h2>
+<dialog id="instructions"><button class="x" aria-label="关闭"><svg><use href="#close"/></svg></button><small>佛光寺　／　松间听雪</small><h2>漫游指南</h2><p>点击右上角的「月夜」或「日景」，切换雪院光影。</p>
 <dl><dt>看四周</dt><dd>按住鼠标拖动，滚轮前进或后退</dd><dt>自由走动</dt><dd>W A S D 或方向键，按住 Shift 加速</dd><dt>飞行</dt><dd>按 F 切换，E 上升、Q 下降</dd><dt>触屏</dt><dd>左半屏滑动行走，右半屏转动视角</dd><dt>观像</dt><dd>走近佛坛，点选彩塑查看名称</dd><dt>快速到达</dt><dd>点击底部地点，或按数字键 1 — 5</dd><dt>净景</dt><dd>按 H 隐藏或显示界面，Esc 退出净景</dd></dl>
 <label>画质<select id="quality"><option value="auto">自动</option><option value="high">高清</option><option value="low">流畅</option></select></label><p>切换画质将重新载入场景。</p></dialog>
 <audio id="song" src="assets/tang-architecture.mp3" preload="none" loop></audio>
-<script type="module" src="world.js"></script></body></html>
+<script type="module" src="world.js?v=moon1214"></script></body></html>

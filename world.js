@@ -1,17 +1,21 @@
+let nightOn=true;
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const cover=$('#cover'),hud=$('#hud'),canvas=$('#view'),start=$('#start'),guide=$('#instructions'),quality=$('#quality');
 const touch=matchMedia('(pointer:coarse)').matches,reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
 quality.value=localStorage.getItem('snow35.quality')||'auto';
 const lite=quality.value==='low'||quality.value==='auto'&&(touch||innerWidth<720||navigator.deviceMemory<=4);
 let game,task,live=false,waiting=false,page=0,flakes=!reduce,frame,selected=0,hiddenUI=false;
-const titles=['雪中东大殿','五铺彩塑','霜瓦飞檐'],photos=['poster','entrance','eaves'];
-function gallery(i){page=(i+3)%3;$('#photo').style.backgroundImage=`url(assets/${photos[page]}.jpg)`;$('#number').textContent='0'+(page+1);$('#photoName').textContent=titles[page];$$('#bars button').forEach((b,index)=>b.classList.toggle('sel',index===page));$('#headline').style.opacity=page===0?1:0;dust()}
+const titles=['月照雪院','五铺彩塑','霜瓦飞檐'],photos=['moon-court','moon-altar','moon-eave'];
+function gallery(i){page=(i+3)%3;$('#photo').style.backgroundImage=`url(assets/${nightOn?photos[page]:['poster','entrance','eaves'][page]}.jpg)`;$('#number').textContent='0'+(page+1);$('#photoName').textContent=!nightOn&&!page?'雪中东大殿':titles[page];$$('#bars button').forEach((b,index)=>b.classList.toggle('sel',index===page));$('#headline').style.opacity=page===0?1:0;dust()}
 $('#prev').onclick=()=>gallery(page-1);$('#next').onclick=()=>gallery(page+1);$$('#bars button').forEach((b,i)=>b.onclick=()=>gallery(i));
 const snowCanvas=$('#dust'),ctx=snowCanvas.getContext('2d');let particles=[];
 function adjust(){snowCanvas.width=innerWidth;snowCanvas.height=innerHeight;particles=Array.from({length:Math.min(245,innerWidth/7)},()=>[Math.random()*innerWidth,Math.random()*innerHeight,Math.random()**3]);}
 function dust(){cancelAnimationFrame(frame);ctx.clearRect(0,0,innerWidth,innerHeight);if(live||!flakes||page===1||document.hidden)return;const t=performance.now()/1000;for(const p of particles){let [x,y,s]=p;ctx.fillStyle=`rgba(248,251,255,${.2+s*.54})`;ctx.beginPath();ctx.arc((x+t*11+Math.sin(t+y)*8)%innerWidth,(y+t*(17+44*s))%innerHeight,.55+1.39*s,0,Math.PI*2);ctx.fill()}frame=requestAnimationFrame(dust)}
 window.addEventListener('resize',adjust);document.addEventListener('visibilitychange',dust);adjust();gallery(0);
 function toast(id,msg,ms=3400){const el=$(id);clearTimeout(el.timeout);el.hidden=false;el.textContent=msg;el.timeout=setTimeout(()=>{el.textContent='';el.hidden=true},ms)}
+
+function lighting(){const btn=$('#moon');btn.ariaPressed=String(nightOn);btn.title=nightOn?'切换至日景':'切换至月夜';btn.setAttribute('aria-label',btn.title);btn.querySelector('span').textContent=nightOn?'月夜':'日景';game?.night.set(nightOn);document.body.classList.toggle('night',nightOn);if(!live)gallery(page)}
+$('#moon').onclick=()=>{nightOn=!nightOn;lighting()};lighting();
 function musicLabel(){const on=!$('#song').paused;$('#music').ariaPressed=String(on);$('#music').title=on?'暂停音乐':'播放音乐'}
 $('#music').onclick=async()=>{const el=$('#song');el.volume=.34;if(el.paused)try{await el.play()}catch{toast(live?'#message':'#status','音乐未能播放')}else el.pause();musicLabel()};
 function setSnow(){game?.snow(flakes);$('#snow').ariaPressed=String(flakes);$('#snow').title=flakes?'关闭落雪':'开启落雪';dust()}
@@ -37,11 +41,11 @@ function back(){if(!live){gallery(0);return}game.play(false);clean(false);live=f
 $('#home').onclick=back;
 function progress(n){if(waiting){$('#progress i').style.width=Math.floor(n*96)+'%';$('#status').textContent=`${n>.96?'点亮殿灯':n>.8?'安放彩塑':n>.4?'铺开雪院':'载入山林'}　${Math.round(n*96)}%`}}
 async function load(){
- if(!task)task=import('./scene.js').then(m=>m.build(canvas,lite,progress,name=>toast('#focus',name,3500))).then(g=>{game=g;return g});return task;
+ if(!task)task=import('./scene.js?v=moon1214').then(m=>m.build(canvas,lite,progress,name=>toast('#focus',name,3500))).then(g=>{game=g;return g});return task;
 }
 async function enter(){
  if(waiting||live)return;waiting=true;start.disabled=true;$('#start span').textContent='准备中';$('#status').hidden=false;$('#progress').style.display='block';progress(0);
- try{await load();live=true;game.play(true);select([0,2,3][page],true);setSnow();hud.hidden=false;document.body.classList.add('live');cover.classList.add('gone');history.replaceState(null,'','#walk');setTimeout(()=>{if(live)cover.hidden=true},700);toast('#hint',touch?'左侧滑动行走　·　右侧拖动环顾':'W A S D 移动　·　拖动环顾　·　滚轮进退　·　F 飞行',6800);$('#status').textContent='';}
+ try{await load();live=true;lighting();game.play(true);select([0,2,3][page],true);setSnow();hud.hidden=false;document.body.classList.add('live');cover.classList.add('gone');history.replaceState(null,'','#walk');setTimeout(()=>{if(live)cover.hidden=true},700);toast('#hint',touch?'左侧滑动行走　·　右侧拖动环顾':'W A S D 移动　·　拖动环顾　·　滚轮进退　·　F 飞行',6800);$('#status').textContent='';}
  catch(e){console.error(e);$('#status').textContent=/webgl/i.test(e.message)?'请用开启硬件加速的浏览器体验漫游':'场景载入失败，请重试或在指南中选择流畅画质';task=null;live=false;start.onclick=()=>location.reload()}
  finally{waiting=false;start.disabled=false;$('#start span').textContent=live?'进入漫游':'重新加载';$('#progress').style.display='none'}
 }

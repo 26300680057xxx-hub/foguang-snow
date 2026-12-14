@@ -1,3 +1,4 @@
+import {createNight} from './moon.js?v=moon1214';
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
@@ -7,7 +8,7 @@ import {createWeather} from './weather.js';
 import {createNavigator} from './navigation.js';
 import {loadTerrain} from './landscape.js';
 const V=(...v)=>new T.Vector3(...v);
-const poses=[[[0,-.67,56],[0,10.65,0]],[[0,1.86,23.3],[0,4.68,6]],[[0,2.68,7.97],[0,3.84,-1.5]],[[-17.4,11.26,18.35],[-7.3,10,7.5],true],[[20,33,48],[0,7,0],true]];
+const poses=[[[0,-.67,56],[0,10.65,0]],[[0,1.86,23.3],[0,4.68,6]],[[0,2.68,7.97],[0,3.84,-1.5]],[[-17.4,11.26,18.35],[-7.3,10,7.5],true],[[12,32,44],[0,7,0],true]];
 function lamps(scene){
  const hemi=new T.HemisphereLight(0xe5ebff,0xd2c4b6,1.73);scene.add(hemi);
  const sun=new T.DirectionalLight(0xffedda,1.38);sun.position.set(27,51,19);sun.castShadow=true;
@@ -22,8 +23,8 @@ function lamps(scene){
  for(const [x,y,z,k] of [[-9.2,1,40,1.53],[14,2.44,34,1.03],[-14.3,1.65,17,.66],[14.3,1.65,17,.66],[-8.2,1.54,25,.65],[8.2,1.52,25,.65],[23,2.45,-2,.73],[-23,2.24,-2,.73],[-8,-.72,58,.81],[8,-.78,58,.81],...[-1.63,1.63,-6.4,6.4,-9.5,9.5].map(x=>[x,2.33,2.05,.165])]){
   const o=new T.Sprite(new T.SpriteMaterial({map:tex,color:0xff7329,transparent:true,blending:T.AdditiveBlending,depthWrite:false}));o.position.set(x,y,z);o.scale.setScalar(k*3.96);o.userData.offset=k*.7;o.userData.anchor=o.position.clone();glows.push(o);scene.add(o);
  }
- return (t,camera)=>{const a=T.MathUtils.smoothstep(camera.position.z,8,34);
- room.forEach(([o,v])=>{o.intensity=v*(1-a*.86)});glows.forEach((o,i)=>{o.material.opacity=.5+.07*Math.sin(t*3.6+i);o.position.copy(o.userData.anchor).addScaledVector(V().subVectors(camera.position,o.userData.anchor).normalize(),o.userData.offset+.075);});};
+ return (t,camera,isNight)=>{const a=T.MathUtils.smoothstep(camera.position.z,8,34);
+ room.forEach(([o,v])=>{o.intensity=v*(1-a*.78)*(isNight?1.19:1)});glows.forEach((o,i)=>{o.material.opacity=.5+.07*Math.sin(t*3.6+i);o.position.copy(o.userData.anchor).addScaledVector(V().subVectors(camera.position,o.userData.anchor).normalize(),o.userData.offset+.075);});};
 }
 function groupFigures(row){
  row.position.set(0,.81,-1.01);row.scale.setScalar(.9);row.updateMatrixWorld(true);
@@ -42,7 +43,7 @@ function groupFigures(row){
   if(!mat.userData.faded){
    mat.userData.faded=true;mat.roughness=Math.max(.77,mat.roughness);if(mat.map)mat.map.anisotropy=4;
    mat.color.multiply(new T.Color(.76,.665,.556));mat.metalness=Math.min(mat.metalness,.24);
-   if(mat.map){mat.emissiveMap=mat.map;mat.emissive.setRGB(.038,.025,.017)}
+   if(mat.map){mat.emissiveMap=mat.map;mat.emissive.setRGB(.052,.037,.022)}
    mat.onBeforeCompile=shader=>{shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.3,.57,.13))),.26);`)};
   }
@@ -120,7 +121,7 @@ async function shrine(temple){
    geo.setAttribute('uv',new T.BufferAttribute(uv,2));m.map=paving;m.color.setRGB(.98,.97,1);return;
   }
   if(m.userData.tuned)return;m.userData.tuned=true;
-  if(m.map)m.map.anisotropy=4;
+  if(m.map)m.map.anisotropy=8;
   
   if(name.includes('米黄抹灰'))m.color.setRGB(.205,.149,.101);
   if(name.includes('真实陶瓦'))m.color.multiplyScalar(.72);
@@ -150,7 +151,7 @@ export async function build(canvas,lite,progress,notice){
    else if(f>0){const v=.19*Math.max(0,g.attributes.normal.getY(i))+.51;attr.setXYZ(i,attr.getX(i)*(1-f)+f*v*.85,attr.getY(i)*(1-f)+f*v*.91,attr.getZ(i)*(1-f)+f*v)}
   }
   o.material.onBeforeCompile=shader=>{shader.fragmentShader=shader.fragmentShader.replace('#include <fog_fragment>',`#include <fog_fragment>
-  gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(.692,.751,.804),smoothstep(21.,112.,vFogDepth)*.85);`)};
+  gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(.59,.71,.74),smoothstep(21.,112.,vFogDepth)*.85);`)};
  }});scene.add(mountain);
  for(const o of [...tree.children])if(o.name.startsWith('maple_0000_'))for(const [x,z,k,r] of [[8.69,35.47,1.21,1.07],[-8.51,39.26,.91,2.54],[10.4,34.25,1.59,-.8]]){const b=o.clone();b.position.set(x,terrain.height(x,z)-.07,z);b.rotation.y=r;b.scale.setScalar(k);tree.add(b)}
  const forest=createForest(scene,tree,lite);
@@ -166,6 +167,12 @@ export async function build(canvas,lite,progress,notice){
  });scene.add(snow);const weather=createWeather(scene,camera,lite);
  const [row,pick]=groupFigures(await get('figures'));scene.add(row);
  const paint=new Set(pick.map(m=>m.material));for(const m of paint)m.userData.base=m.color.clone();
+ const details=new Set();temple.traverse(o=>{if(!o.isMesh||!o.material||details.has(o.material))return;const m=o.material;details.add(m);if(m.map)m.map.anisotropy=lite?2:8;
+ if(m.name.includes('门钉')){m.metalness=.44;m.roughness=.29;m.color.setRGB(.24,.19,.11)}
+ if(m.name.includes('陶瓦'))m.roughness=.49;
+ if(!lite&&m.map&&m.name.includes('木')){m.bumpMap=m.map;m.bumpScale=.012;m.roughness=.68}
+ });
+ const night=createNight(scene,renderer,camera,lite);
  const nav=createNavigator(camera,canvas,terrain);let index=0,playing=false,snowing=true,raf,then=0,clock=0,scale=1,lastChange=0,avg=0,frames=0;
  const resize=()=>{camera.aspect=innerWidth/innerHeight;camera.fov=Math.max(45,Math.min(81,2*Math.atan(.72/camera.aspect)*180/Math.PI));camera.updateProjectionMatrix();renderer.setPixelRatio(Math.min(devicePixelRatio,lite?1.05:1.65,Math.sqrt((lite?1040000:2740000)/(innerWidth*innerHeight)))*scale);renderer.setSize(innerWidth,innerHeight,false)};
  function jump(i,instant=false){index=i;const [position,target,fly=false]=poses[i];nav.go(position,target,fly,instant);}
@@ -176,17 +183,17 @@ export async function build(canvas,lite,progress,notice){
   row.visible=(Math.abs(p.x)<17&&Math.abs(p.z)<9)||(Math.abs(p.x)<2.6+p.z*.23&&p.z<75&&p.z>0&&p.y<7);
   const aft=T.MathUtils.smoothstep(p.z,8.4,36);
   for(const m of paint){m.color.copy(m.userData.base).multiplyScalar(1-.77*aft);m.color.b*=1-.45*aft;m.color.g*=1-.21*aft;m.emissiveIntensity=1-aft*.88}
-  weather.setSnow(snowing&&forest.visible);tick(t,camera);renderer.render(scene,camera);
+  weather.setSnow(snowing&&forest.visible);tick(t,camera,night.active);night.render(t);
  }
  function loop(now){
   if(!playing)return;raf=requestAnimationFrame(loop);
   const dt=Math.min((now-then)/1000,.16);if(dt<1/(nav.moving?75:30)-.001)return;then=now;clock+=dt;nav.update(dt);weather.update(dt);
-  if(nav.moving&&!nav.traveling){avg+=dt;frames++;if(frames>23&&now-lastChange>1800){const fps=frames/avg;frames=avg=0;const next=fps<24?Math.max(.61,scale-.13):fps>48?Math.min(1,scale+.09):scale;if(next!==scale){scale=next;resize();lastChange=now}}}
+  if(nav.moving&&!nav.traveling){avg+=dt;frames++;if(frames>23&&now-lastChange>1800){const fps=frames/avg;frames=avg=0;const next=fps<24?Math.max(.65,scale-.09):fps>48?Math.min(1,scale+.06):scale;if(next!==scale){scale=next;resize();lastChange=now}}}
   draw(clock);
  }
  let anchor;canvas.addEventListener('pointerdown',e=>{anchor=[e.clientX,e.clientY]});canvas.addEventListener('pointerup',e=>{
   if(!anchor||Math.hypot(e.clientX-anchor[0],e.clientY-anchor[1])>6||Math.abs(camera.position.z)>9||Math.abs(camera.position.x)>16.7||camera.position.y>7.8)return;
   const caster=new T.Raycaster();caster.setFromCamera({x:e.clientX/innerWidth*2-1,y:1-2*e.clientY/innerHeight},camera);const item=caster.intersectObjects(pick,false)[0];if(item)notice(item.object.userData.label);
  });
- draw(0);return {nav,jump,camera,scene,renderer,snow(state){snowing=state},play(state){playing=state;nav.setEnabled(state);cancelAnimationFrame(raf);if(state){then=performance.now();raf=requestAnimationFrame(loop)}else nav.stop();}};
+ draw(0);return {nav,jump,camera,scene,renderer,night,snow(state){snowing=state},play(state){playing=state;nav.setEnabled(state);cancelAnimationFrame(raf);if(state){then=performance.now();raf=requestAnimationFrame(loop)}else nav.stop();}};
 }
