@@ -3,7 +3,7 @@ const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const cover=$('#cover'),hud=$('#hud'),canvas=$('#view'),start=$('#start'),guide=$('#instructions'),quality=$('#quality');
 const touch=matchMedia('(pointer:coarse)').matches,reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
 quality.value=localStorage.getItem('snow35.quality')||'auto';
-const lite=quality.value==='low'||quality.value==='auto'&&(touch||innerWidth<720||navigator.deviceMemory<=4);
+const lite=quality.value==='low'||quality.value==='auto'&&(touch||innerWidth<720||navigator.deviceMemory<=4||navigator.hardwareConcurrency<=4||navigator.connection?.saveData);
 let game,task,live=false,waiting=false,page=0,flakes=!reduce,frame,selected=0,hiddenUI=false;
 const titles=['月照雪院','五铺彩塑','霜瓦飞檐'],photos=['moon-court','moon-altar','moon-eave'];
 function gallery(i){page=(i+3)%3;$('#photo').style.backgroundImage=`url(assets/${nightOn?photos[page]:['poster','entrance','eaves'][page]}.jpg)`;$('#number').textContent='0'+(page+1);$('#photoName').textContent=!nightOn&&!page?'雪中东大殿':titles[page];$$('#bars button').forEach((b,index)=>b.classList.toggle('sel',index===page));$('#headline').style.opacity=page===0?1:0;dust()}
@@ -34,14 +34,14 @@ function select(i,fast=false){
  const cut=!fast&&!reduce&&(selected>=3||i>=3||Math.abs(game.camera.position.x)>9||game.camera.position.z<0);
  const jump=()=>{game.jump(i,reduce||fast||cut);selected=i;$$('nav button').forEach((b,j)=>b.setAttribute('aria-current',String(i===j)));mode();$('#focus').hidden=true};
  clearTimeout(canvas.cutTimer);if(cut){canvas.style.opacity=0;canvas.cutTimer=setTimeout(()=>{jump();canvas.style.opacity=1},180)}else{canvas.style.opacity=1;jump()}
- if(i===2)toast('#hint','轻点彩塑，查看尊名',4800);if(i>=3)toast('#hint',touch?'已切换到飞行　·　仰视前推即可上升':'已切换到飞行　·　E 上升　Q 下降');
+ if(i===2)toast('#hint',game.ready()?'轻点彩塑，查看尊名':'彩塑细节加载中，可继续环顾',4800);if(i>=3)toast('#hint',touch?'已切换到飞行　·　仰视前推即可上升':'已切换到飞行　·　E 上升　Q 下降');
 }
 sights.forEach((name,i)=>{const b=document.createElement('button');b.textContent=name;b.title=`${i+1} · ${name}`;b.onclick=()=>select(i);$('nav').append(b)});
 function back(){if(!live){gallery(0);return}game.play(false);clean(false);live=false;hud.hidden=true;document.body.classList.remove('live');cover.hidden=false;gallery(0);requestAnimationFrame(()=>cover.classList.remove('gone'));history.replaceState(null,'',location.pathname);start.focus({preventScroll:true})}
 $('#home').onclick=back;
-function progress(n){if(waiting){$('#progress i').style.width=Math.floor(n*96)+'%';$('#status').textContent=`${n>.96?'点亮殿灯':n>.8?'安放彩塑':n>.4?'铺开雪院':'载入山林'}　${Math.round(n*96)}%`}}
+function progress(n){if(waiting){$('#progress i').style.width=Math.floor(n*96)+'%';$('#status').textContent=`${n>.96?'点亮殿灯':n>.4?'铺开雪院':'载入山林'}　${Math.round(n*96)}%`}}
 async function load(){
- if(!task)task=import('./scene.js?v=eaves1215v1').then(m=>m.build(canvas,lite,progress,name=>toast('#focus',name,3500))).then(g=>{game=g;return g});return task;
+ if(!task)task=import('./scene.js?v=stream1215v2').then(m=>m.build(canvas,lite,progress,name=>toast('#focus',name,3500),quality.value==='auto')).then(g=>{game=g;return g});return task;
 }
 async function enter(){
  if(waiting||live)return;waiting=true;start.disabled=true;$('#start span').textContent='准备中';$('#status').hidden=false;$('#progress').style.display='block';progress(0);

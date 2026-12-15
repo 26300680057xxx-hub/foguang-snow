@@ -1,7 +1,7 @@
 import * as T from 'three';
 
 // The light sources and the reflection shader share the model's metre coordinates.
-export function createNight(scene,renderer,camera,lite){
+export function createNight(scene,renderer,camera,lite,auto){
  const group=new T.Group();group.name='月照松庭 · 檐灯';scene.add(group);
  const brass=new T.MeshStandardMaterial({color:0x956134,roughness:.38,metalness:.56});
  const soot=new T.MeshStandardMaterial({color:0x362014,roughness:.66});
@@ -25,10 +25,10 @@ export function createNight(scene,renderer,camera,lite){
  const hemi=scene.children.find(o=>o.isHemisphereLight),sun=scene.children.find(o=>o.isDirectionalLight&&o.castShadow),fill=scene.children.find(o=>o.isDirectionalLight&&!o.castShadow);
  const day=[hemi,sun,fill].map(l=>[l.color.clone(),l.intensity,l.position.clone()]);const floor=hemi.groundColor.clone();
  const hdr=!!renderer.extensions.has('EXT_color_buffer_float');
- const target=new T.WebGLRenderTarget(1,1,{depthTexture:new T.DepthTexture(1,1,T.UnsignedIntType),type:hdr?T.HalfFloatType:T.UnsignedByteType,samples:lite?0:Math.min(2,renderer.capabilities.maxSamples)});
+ const target=new T.WebGLRenderTarget(1,1,{depthTexture:new T.DepthTexture(1,1,T.UnsignedIntType),type:hdr?T.HalfFloatType:T.UnsignedByteType,samples:lite||auto?0:Math.min(2,renderer.capabilities.maxSamples)});
  const size=new T.Vector2(),origin=new T.Vector3(),post=new T.Scene(),quadCam=new T.OrthographicCamera(-1,1,1,-1,0,1);
  const uniforms={source:{value:target.texture},depthMap:{value:target.depthTexture},invSize:{value:new T.Vector2()},invProj:{value:camera.projectionMatrixInverse},world:{value:camera.matrixWorld},eye:{value:origin},uProj:{value:camera.projectionMatrix},worldToEye:{value:camera.matrixWorldInverse},clock:{value:0}};
- const film=new T.ShaderMaterial({uniforms,depthTest:false,depthWrite:false,defines:{LITE:lite?1:0},vertexShader:`varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}`,fragmentShader:`
+ const film=new T.ShaderMaterial({uniforms,depthTest:false,depthWrite:false,defines:{STEPS:auto?15:26,TAPS:auto?8:12,SLICES:auto?4:7,LITE:lite?1:0},vertexShader:`varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}`,fragmentShader:`
  varying vec2 v;uniform sampler2D source,depthMap;uniform vec2 invSize;uniform mat4 invProj,world,worldToEye,uProj;uniform vec3 eye;uniform float clock;
  float hash(vec2 p){vec3 r=fract(p.xyx*.1031);r+=dot(r,r.yzx+33.33);return fract((r.x+r.y)*r.z);}
  float noise(vec2 p){vec2 i=floor(p),a=fract(p);a=a*a*(3.-2.*a);return mix(mix(hash(i),hash(i+vec2(1,0)),a.x),mix(hash(i+vec2(0,1)),hash(i+1.),a.x),a.y);}
@@ -39,7 +39,7 @@ export function createNight(scene,renderer,camera,lite){
  float rayGlow(vec3 ray,vec3 center,float d,float rad){vec3 delta=center-eye;float proj=dot(delta,ray);vec3 a=delta-ray*clamp(proj,0.,d);return exp(-dot(a,a)/(rad*rad))*smoothstep(.5,2.,proj);}
  vec3 reflectStone(vec3 pos,vec3 dir){
    vec3 color=vec3(0.);float travel=.12;vec3 a=(worldToEye*vec4(pos,1.)).xyz,b=mat3(worldToEye)*dir;
-   for(int i=0;i<26;i++){
+   for(int i=0;i<STEPS;i++){
     vec3 hit=a+travel*b;vec4 clip=uProj*vec4(hit,1.);vec2 uv=.5*clip.xy/clip.w+.5;
     if(clip.w<.06||min(uv.x,uv.y)<.002||max(uv.x,uv.y)>.998)break;
     float gap=-hit.z-readZ(uv);
@@ -105,7 +105,7 @@ export function createNight(scene,renderer,camera,lite){
    }
    vec3 bloom=vec3(0.);float ao=0.;float zv=readZ(v);
    #if LITE == 0
-    const int taps=12;
+    const int taps=TAPS;
    #else
     const int taps=4;
    #endif
@@ -122,7 +122,7 @@ export function createNight(scene,renderer,camera,lite){
    lit+=vec3(.68,.84,1.)*back*(.49*exp(-moonDist*14.)+2.8*(1.-smoothstep(.021,.023,moonDist)));
    float pathMist=0.,slants=0.;
    #if LITE == 0
-   const int slices=7;
+   const int slices=SLICES;
    #else
    const int slices=2;
    #endif

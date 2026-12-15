@@ -1,4 +1,4 @@
-import {createNight} from './moon.js?v=eaves1215v1';
+import {createNight} from './moon.js?v=stream1215v2';
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
@@ -99,7 +99,7 @@ function doorCorners(mesh,patina){
 async function shrine(temple){
  const loader=new T.TextureLoader();
  const [timber,red,paving,patina]=await Promise.all([
-  ...['wood','door','paving'].map(async name=>{const tx=await loader.loadAsync(`./assets/${name}.jpg`);tx.colorSpace=T.SRGBColorSpace;tx.wrapS=tx.wrapT=T.RepeatWrapping;tx.anisotropy=4;return tx}),
+  ...['wood','door','paving'].map(async name=>{const tx=await loader.loadAsync(`./assets/${name}.jpg`).catch(()=>null);if(!tx)return null;tx.colorSpace=T.SRGBColorSpace;tx.wrapS=tx.wrapT=T.RepeatWrapping;tx.anisotropy=4;return tx}),
   loader.loadAsync('./assets/gate-patina.png').catch(()=>null)
  ]);
  if(patina){patina.colorSpace=T.SRGBColorSpace;patina.anisotropy=4}
@@ -132,17 +132,54 @@ async function shrine(temple){
   o.position.set(long?0:side*16.75,6.91,long?side*8.49:0);o.castShadow=o.receiveShadow=true;temple.add(o);
  }
 }
-export async function build(canvas,lite,progress,notice){
- const renderer=new T.WebGLRenderer({canvas,antialias:!lite,powerPreference:'high-performance',alpha:false});
+export async function build(canvas,lite,progress,notice,auto){
+ const renderer=new T.WebGLRenderer({canvas,antialias:!lite&&!auto,powerPreference:'high-performance',alpha:false});
  renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.01;
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap;renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(52,1,.06,530);
  scene.background=new T.Color(0xb8c6d4);scene.fog=new T.FogExp2(0xa8b5c6,.0071);
  const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);const tick=lamps(scene);if(lite)scene.children.find(c=>c.isDirectionalLight).shadow.mapSize.set(1024,1024);
- const files=['mountains','grove','temple','powder','figures'];let portion=files.map(()=>0);
- const get=async name=>{const i=files.indexOf(name);const m=await loader.loadAsync('./assets/stream/'+(lite?'low-':'')+name+'.glb',e=>{if(e.total)portion[i]=e.loaded/e.total*.74;progress(portion.reduce((s,x)=>s+x)/5)});portion[i]=1;progress(portion.reduce((s,x)=>s+x)/5);return m.scene};
- const [terrain,sky,mountain,tree]=await Promise.all([loadTerrain(),new T.TextureLoader().loadAsync('./assets/sky.jpg'),get('mountains'),get('grove')]);
- sky.colorSpace=T.SRGBColorSpace;sky.mapping=T.EquirectangularReflectionMapping;scene.background=sky;scene.backgroundBlurriness=.01;scene.backgroundIntensity=1.2;
+ // Only geometry necessary for walking blocks entry. Upgrades replace layers in place.
+ function download(url,update=()=>{}){
+  return new Promise((resolve,reject)=>{
+   const xhr=new XMLHttpRequest();let timer;
+   const arm=()=>{clearTimeout(timer);timer=setTimeout(()=>xhr.abort(),18000)};
+   xhr.open('GET',url);xhr.responseType='arraybuffer';
+   xhr.onprogress=e=>{arm();if(e.total)update(e.loaded/e.total)};
+   xhr.onloadend=()=>{clearTimeout(timer);if(xhr.status===200&&xhr.response)resolve(xhr.response);else reject(Error(url+' '+xhr.status))};
+   arm();xhr.send();
+  });
+ }
+ const get=async (name,update)=>{
+  for(let attempt=0;attempt<2;attempt++)try{
+   const data=await download('./assets/stream/'+name+'.glb',update);
+   return (await loader.parseAsync(data,'./assets/stream/')).scene;
+  }catch(err){if(attempt)throw err;await new Promise(r=>setTimeout(r,600))}
+ };
+ const portion=[0,0,0,0];function step(i,n){portion[i]=Math.max(portion[i],n);progress(portion.reduce((a,b)=>a+b)/4)}
+ const [terrain,...entry]=await Promise.all([loadTerrain().catch(()=>loadTerrain()).then(t=>{step(3,1);return t}),...['temple','mountains','powder'].map((k,i)=>get('entry-'+k,n=>step(i,n)).catch(()=>get('low-'+k)).then(o=>{step(i,1);return o}))]);
+ const [hall,mountains,powder,forest,row]=Array.from({length:5},()=>new T.Group());scene.add(hall,mountains,powder,forest,row);
+ function swap(parent,obj){
+  for(const old of [...parent.children]){parent.remove(old);old.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose()}})}
+  parent.add(obj);renderer.shadowMap.needsUpdate=true;
+ }
+ function preview(root){root.traverse(o=>{if(!o.isMesh)return;o.receiveShadow=true;o.castShadow=true;const m=o.material;
+  if(/木材|旧木|木构/.test(m.name))m.color.setHex(0x634231);
+  if(/朱红木/.test(m.name))m.color.setHex(0x863623);
+  if(/陶瓦/.test(m.name))m.color.setHex(0x505158);
+  if(/c72fd/.test(m.name))m.color.setHex(0x483626);
+  if(/Windblown|Slate fissures/.test(m.name)){o.geometry.computeVertexNormals();m.flatShading=false}
+  if(/彩塑/.test(m.name))m.color.setHex(0xbd8851);
+ });return root}
+ function dressSnow(snow){
+ snow.traverse(o=>{if(!o.isMesh)return;o.castShadow=!/Snow|Ridge|Lamp_4|Flame|Caps/.test(o.name);o.receiveShadow=true;
+ if(o.name==='Flame'||o.name==='Lamp_4'){o.material.emissive.setRGB(3.18,.63,.163);o.material.color.setRGB(.91,.34,.1)}
+ if(o.name==='ProcessionalWay')o.material.color.setRGB(.62,.58,.57);
+ });return snow}
+ swap(hall,preview(entry[0]));swap(mountains,preview(entry[1]));swap(powder,dressSnow(preview(entry[2])));entry.length=0;
+ const weather=createWeather(scene,camera,lite),night=createNight(scene,renderer,camera,lite,auto);
+ const pick=[],paint=new Set(),done=new Set(),pending=new Map(),retry=new Map();
+ function installMountains(mountain){
  mountain.traverse(o=>{if(o.isMesh){o.receiveShadow=true;o.castShadow=false;
   const g=o.geometry,attr=g.attributes.color;
   if(attr)for(let i=0;i<attr.count;i++){
@@ -152,27 +189,23 @@ export async function build(canvas,lite,progress,notice){
   }
   o.material.onBeforeCompile=shader=>{shader.fragmentShader=shader.fragmentShader.replace('#include <fog_fragment>',`#include <fog_fragment>
   gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(.59,.71,.74),smoothstep(21.,112.,vFogDepth)*.85);`)};
- }});scene.add(mountain);
+ }});swap(mountains,mountain);
+ }
+ function installTrees(tree){
  for(const o of [...tree.children])if(o.name.startsWith('maple_0000_'))for(const [x,z,k,r] of [[8.69,35.47,1.21,1.07],[-8.51,39.26,.91,2.54],[10.4,34.25,1.59,-.8]]){const b=o.clone();b.position.set(x,terrain.height(x,z)-.07,z);b.rotation.y=r;b.scale.setScalar(k);tree.add(b)}
- const forest=createForest(scene,tree,lite);
+ const forest=createForest(scene,tree,lite||auto);
  const leaves=new Set();forest.traverse(o=>{if(!o.material||leaves.has(o.material))return;const m=o.material;leaves.add(m);if(m.name==='maple_leaves')m.color.setRGB(.46,.34,.28);
  if(/(_wood|bark|needles)$/.test(m.name))m.color.multiplyScalar(.48);
  if(m.name==='distant_pine'||m.name.startsWith('fir_')){m.onBeforeCompile=sh=>{sh.fragmentShader=sh.fragmentShader.replace('#include <fog_fragment>',`#include <fog_fragment>
  gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(.687,.723,.78),smoothstep(44.,155.,vFogDepth)*.82);`)}}if(m.alphaTest>0)m.alphaToCoverage=!lite;});
- const [temple,snow]=await Promise.all([get('temple'),get('powder')]);await shrine(temple);scene.add(temple);
- const lampsGroup=[];
- snow.traverse(o=>{if(!o.isMesh)return;o.castShadow=!/Snow|Ridge|Lamp_4|Flame|Caps/.test(o.name);o.receiveShadow=true;
- if(o.name==='Flame'||o.name==='Lamp_4'){o.material.emissive.setRGB(3.18,.63,.163);o.material.color.setRGB(.91,.34,.1);lampsGroup.push(o)}
- if(o.name==='ProcessionalWay')o.material.color.setRGB(.62,.58,.57);
- });scene.add(snow);const weather=createWeather(scene,camera,lite);
- const [row,pick]=groupFigures(await get('figures'));scene.add(row);
- const paint=new Set(pick.map(m=>m.material));for(const m of paint)m.userData.base=m.color.clone();
+ return forest}
+ async function installTemple(temple){await shrine(temple);
  const details=new Set();temple.traverse(o=>{if(!o.isMesh||!o.material||details.has(o.material))return;const m=o.material;details.add(m);if(m.map)m.map.anisotropy=lite?2:8;
  if(m.name.includes('门钉')){m.metalness=.44;m.roughness=.29;m.color.setRGB(.24,.19,.11)}
  if(m.name.includes('陶瓦'))m.roughness=.49;
  if(!lite&&m.map&&m.name.includes('木')){m.bumpMap=m.map;m.bumpScale=.012;m.roughness=.68}
  });
- const night=createNight(scene,renderer,camera,lite);
+
  const plaque=[...details].find(m=>m.name.includes('c72fd'));
  if(plaque){
   const base=plaque.color.clone();let wasNight=null;
@@ -180,13 +213,35 @@ export async function build(canvas,lite,progress,notice){
   plaque.roughness=.79;
   night.tint=()=>{if(wasNight===night.active)return;wasNight=night.active;plaque.color.copy(base);if(wasNight)plaque.color.multiply(new T.Color(.68,.53,.39))};
  }
+ swap(hall,temple)}
+ function installFigures(obj){const [group,meshes]=groupFigures(obj);pick.push(...meshes);for(const o of pick){const m=o.material;if(!paint.has(m)){paint.add(m);m.userData.base=m.color.clone()}}swap(row,group);if(index===2&&playing)notice('轻点彩塑，查看尊名')}
+ const install={temple:installTemple,mountains:installMountains,grove:tree=>swap(forest,installTrees(tree)),powder:o=>swap(powder,dressSnow(o)),figures:installFigures};
+ function upgrade(key){
+  if(done.has(key)||pending.has(key)||performance.now()<(retry.get(key)||0))return;
+  const low=lite||(auto&&!['temple','figures'].includes(key))||(auto&&['slow-2g','2g','3g'].includes(navigator.connection?.effectiveType));
+  const job=(async()=>{try{
+   const obj=await (low?get('low-'+key):get(key).catch(()=>get('low-'+key)));
+   await new Promise(r=>requestAnimationFrame(()=>setTimeout(r,0)));await install[key](obj);done.add(key);
+  }catch(err){console.warn('稍后重试',key,err);retry.set(key,performance.now()+45000);if(key==='figures'&&index===2)notice('暂时显示简版彩塑，稍后自动重试')}
+  finally{pending.delete(key)}})();pending.set(key,job);
+ }
+ let started=false,nextCheck=0;
+ function stream(){
+  if(!started){started=true;
+   new T.TextureLoader().load('./assets/sky.jpg',sky=>{sky.colorSpace=T.SRGBColorSpace;sky.mapping=T.EquirectangularReflectionMapping;scene.background=sky;scene.backgroundBlurriness=.01},undefined,()=>{});
+   get('entry-figures').then(obj=>{if(!done.has('figures'))swap(row,groupFigures(preview(obj))[0])}).catch(()=>{});
+  }
+  const p=camera.position,close=index===2||(Math.abs(p.x)<13&&Math.abs(p.z)<26&&p.y<9);
+  if(close)upgrade('figures');
+  for(const k of ['temple','grove','powder','mountains'])if(pending.size<2)upgrade(k);
+ }
  const nav=createNavigator(camera,canvas,terrain);let index=0,playing=false,snowing=true,raf,then=0,clock=0,scale=1,lastChange=0,avg=0,frames=0;
- const resize=()=>{camera.aspect=innerWidth/innerHeight;camera.fov=Math.max(45,Math.min(81,2*Math.atan(.72/camera.aspect)*180/Math.PI));camera.updateProjectionMatrix();renderer.setPixelRatio(Math.min(devicePixelRatio,lite?1.05:1.65,Math.sqrt((lite?780000:2400000)/(innerWidth*innerHeight)))*scale);renderer.setSize(innerWidth,innerHeight,false)};
- function jump(i,instant=false){index=i;const [position,target,fly=false]=poses[i];nav.go(position,target,fly,instant);}
+ const resize=()=>{camera.aspect=innerWidth/innerHeight;camera.fov=Math.max(45,Math.min(81,2*Math.atan(.72/camera.aspect)*180/Math.PI));camera.updateProjectionMatrix();renderer.setPixelRatio(Math.min(devicePixelRatio,lite?1.05:1.65,Math.sqrt((lite?690000:auto?1728000:2400000)/(innerWidth*innerHeight)))*scale);renderer.setSize(innerWidth,innerHeight,false)};
+ function jump(i,instant=false){index=i;nextCheck=0;const [position,target,fly=false]=poses[i];nav.go(position,target,fly,instant);}
  resize();jump(0,true);window.addEventListener('resize',resize);nav.setEnabled(false);
  function draw(t){
   const p=camera.position,interior=Math.abs(p.x)<16.6&&Math.abs(p.z)<8.36&&p.y<7.76;
-  forest.visible=mountain.visible=!(interior&&p.z<7.8&&Math.cos(camera.rotation.y)>.22);
+  forest.visible=mountains.visible=!(interior&&p.z<7.8&&Math.cos(camera.rotation.y)>.22);
   row.visible=(Math.abs(p.x)<17&&Math.abs(p.z)<9)||(Math.abs(p.x)<2.6+p.z*.23&&p.z<75&&p.z>0&&p.y<7);
   const aft=T.MathUtils.smoothstep(p.z,8.4,36);
   for(const m of paint){m.color.copy(m.userData.base).multiplyScalar(1-.77*aft);m.color.b*=1-.45*aft;m.color.g*=1-.21*aft;m.emissiveIntensity=1-aft*.88}
@@ -195,19 +250,19 @@ export async function build(canvas,lite,progress,notice){
  function loop(now){
   if(!playing)return;raf=requestAnimationFrame(loop);
   const dt=Math.min((now-then)/1000,.16);if(dt<1/(nav.moving?75:30)-.001)return;then=now;clock+=dt;nav.update(dt);weather.update(dt);
-  if(document.hidden||now-lastChange<1600){frames=avg=0}
-  else if(nav.moving||nav.traveling||dt>.055){
+  if(document.hidden||now-lastChange<950){frames=avg=0}
+  else if(nav.moving||nav.traveling||dt>.045){
    avg+=dt;frames++;
-   if(frames>=24){const fps=frames/avg;frames=avg=0;
-    const next=fps<25?Math.max(lite ? .62 : .70,scale-.10):fps>52?Math.min(1,scale+.05):scale;
+   if(frames>=14){const fps=frames/avg;frames=avg=0;
+    const next=fps<28?Math.max(lite ? .58 : auto ? .60 : .70,scale-.12):fps>52?Math.min(1,scale+.05):scale;
     if(next!==scale){scale=next;resize();lastChange=now}
    }
   }
-  draw(clock);
+  draw(clock);if(now>nextCheck){nextCheck=now+400;stream()}
  }
  let anchor;canvas.addEventListener('pointerdown',e=>{anchor=[e.clientX,e.clientY]});canvas.addEventListener('pointerup',e=>{
   if(!anchor||Math.hypot(e.clientX-anchor[0],e.clientY-anchor[1])>6||Math.abs(camera.position.z)>9||Math.abs(camera.position.x)>16.7||camera.position.y>7.8)return;
   const caster=new T.Raycaster();caster.setFromCamera({x:e.clientX/innerWidth*2-1,y:1-2*e.clientY/innerHeight},camera);const item=caster.intersectObjects(pick,false)[0];if(item)notice(item.object.userData.label);
  });
- draw(0);return {nav,jump,camera,scene,renderer,night,snow(state){snowing=state},play(state){playing=state;nav.setEnabled(state);cancelAnimationFrame(raf);if(state){then=performance.now();raf=requestAnimationFrame(loop)}else nav.stop();}};
+ draw(0);return {ready:()=>done.has('figures'),nav,jump,camera,scene,renderer,night,snow(state){snowing=state},play(state){playing=state;nav.setEnabled(state);cancelAnimationFrame(raf);if(state){then=performance.now();raf=requestAnimationFrame(loop)}else nav.stop();}};
 }
