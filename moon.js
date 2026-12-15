@@ -25,7 +25,7 @@ export function createNight(scene,renderer,camera,lite){
  const hemi=scene.children.find(o=>o.isHemisphereLight),sun=scene.children.find(o=>o.isDirectionalLight&&o.castShadow),fill=scene.children.find(o=>o.isDirectionalLight&&!o.castShadow);
  const day=[hemi,sun,fill].map(l=>[l.color.clone(),l.intensity,l.position.clone()]);const floor=hemi.groundColor.clone();
  const hdr=!!renderer.extensions.has('EXT_color_buffer_float');
- const target=new T.WebGLRenderTarget(1,1,{depthTexture:new T.DepthTexture(1,1,T.UnsignedIntType),type:hdr?T.HalfFloatType:T.UnsignedByteType,samples:lite?0:Math.min(4,renderer.capabilities.maxSamples)});
+ const target=new T.WebGLRenderTarget(1,1,{depthTexture:new T.DepthTexture(1,1,T.UnsignedIntType),type:hdr?T.HalfFloatType:T.UnsignedByteType,samples:lite?0:Math.min(2,renderer.capabilities.maxSamples)});
  const size=new T.Vector2(),origin=new T.Vector3(),post=new T.Scene(),quadCam=new T.OrthographicCamera(-1,1,1,-1,0,1);
  const uniforms={source:{value:target.texture},depthMap:{value:target.depthTexture},invSize:{value:new T.Vector2()},invProj:{value:camera.projectionMatrixInverse},world:{value:camera.matrixWorld},eye:{value:origin},uProj:{value:camera.projectionMatrix},worldToEye:{value:camera.matrixWorldInverse},clock:{value:0}};
  const film=new T.ShaderMaterial({uniforms,depthTest:false,depthWrite:false,defines:{LITE:lite?1:0},vertexShader:`varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}`,fragmentShader:`
@@ -70,6 +70,18 @@ export function createNight(scene,renderer,camera,lite){
    vec3 lit=light+amber*(sqrt(max(src,vec3(.0)))+.017)*(warm+lamp+nearEntry*.83);
    lit=mix(lit,src*vec3(1.34,1.22,1.08)+vec3(.017,.008,.003),inside*.91);
    float shine=max(0.,src.r-1.3*src.b-.11)*smoothstep(.48,1.7,src.r);lit+=amber*shine*.7;
+   // Blender XYZ -> web X,Z,-Y. Local reflected light without extra shadow passes.
+   if(p.y>4.5 && p.y<10. && p.z>7. && p.z<13. && ax.x<21.){
+    float mask=smoothstep(4.5,5.7,p.y)*(1.-smoothstep(8.4,10.,p.y))*smoothstep(7.,8.6,p.z)*(1.-smoothstep(11.8,13.,p.z));
+    float corner=smoothstep(13.,17.,ax.x)*(1.-smoothstep(19.8,21.,ax.x));
+    vec3 face=vec3(normal.x*sign(p.x),normal.yz);
+    float under=pool(ax,vec3(18.6,4.1,12.),face);
+    float edgeLight=max(dot(face,normalize(vec3(23.,10.2,14.)-ax)),0.);
+    float plaque=exp(-.16*sq(p.x)-.52*sq(p.y-6.5));
+    float side=pool(p,vec3(3.,8.1,14.),normal);
+    vec3 wood=sqrt(max(src,vec3(0.)));
+    lit+=mask*wood*(corner*(vec3(1.,.48,.19)*under*3.1+vec3(.19,.24,.32)*(.55+edgeLight)+vec3(.12,.055,.025))+plaque*(vec3(.67,.79,1.)*side*2.1+vec3(.18,.085,.032)));
+   }
    if(p.y>5. && p.z>8. && p.z<12.25 && ax.x<17.){
     float bounced=exp(-.28*sq(p.y-5.8)-.23*sq(p.z-9.6));
     lit+=bounced*vec3(.22,.116,.046)*sqrt(max(src,vec3(.0)));
@@ -95,7 +107,7 @@ export function createNight(scene,renderer,camera,lite){
    #if LITE == 0
     const int taps=12;
    #else
-    const int taps=5;
+    const int taps=4;
    #endif
    for(int i=0;i<taps;i++){
      float a=float(i)*2.4;float k=(float(i)+1.)/float(taps);vec2 uv=v+invSize*vec2(cos(a),sin(a))*(1.+k*k*21.);
@@ -110,19 +122,19 @@ export function createNight(scene,renderer,camera,lite){
    lit+=vec3(.68,.84,1.)*back*(.49*exp(-moonDist*14.)+2.8*(1.-smoothstep(.021,.023,moonDist)));
    float pathMist=0.,slants=0.;
    #if LITE == 0
-   const int slices=9;
+   const int slices=7;
    #else
-   const int slices=4;
+   const int slices=2;
    #endif
    float reach=min(dist,84.);
    for(int i=0;i<slices;i++){
     vec3 h=eye+ray*reach*(float(i)+.5)/float(slices);
     float lane=smoothstep(10.,21.,h.z)*(1.-smoothstep(49.,77.,h.z));
     float ht=h.y+smoothstep(23.,36.,h.z)*2.84;
-    vec2 u=h.xz*.168+vec2(-clock*.043,.016*clock);float fog=noise(u)+.3*noise(u*3.1);
-    pathMist+=lane*exp(-sq((ht-.27)/1.24))*max(fog-.24,0.);
-    vec2 band=(h.xy-h.z*moonDir.xy/moonDir.z)*vec2(.44,.072);
-    slants+=smoothstep(.54,.97,noise(band+clock*.008))*smoothstep(6.,18.,ht)*smoothstep(-29.,1.,h.z);
+    if(lane>0. && abs(ht-.27)<4.){vec2 u=h.xz*.168+vec2(-clock*.043,.016*clock);float fog=noise(u)+.3*noise(u*3.1);
+    pathMist+=lane*exp(-sq((ht-.27)/1.24))*max(fog-.24,0.);}
+    if(ht>6. && h.z> -29.){vec2 band=(h.xy-h.z*moonDir.xy/moonDir.z)*vec2(.44,.072);
+    slants+=smoothstep(.54,.97,noise(band+clock*.008))*smoothstep(6.,18.,ht)*smoothstep(-29.,1.,h.z);}
    }
    lit+=vec3(.17,.56,.65)*(pathMist*.0068+slants*.010*moon)*reach/float(slices);
    lit+=amber*(rayGlow(ray,vec3(-9.2,1.,40.),dist,1.65)*.23+rayGlow(ray,vec3(14.,2.44,34.),dist,1.56)*.21);

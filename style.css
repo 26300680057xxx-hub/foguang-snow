@@ -7,3 +7,6 @@
 
 .tools #moon{width:auto;display:inline-flex;align-items:center;gap:7px;border-radius:32px;padding-inline:15px;letter-spacing:.1em;font:14px 'STSong',serif;background:#07192877;color:#fff0cc}.night #moon{border-color:#ffe3ab9c}.night #cover:after{background:linear-gradient(180deg,#05111c96,transparent 32%,transparent 66%,#030c17ad)}.night #cover{background:#07151c}.night #start{background:#171c1a99;border-color:#ecd39dae}.night #start:hover{background:#81583b99}.night #hud{background:linear-gradient(#04112239,transparent 10%,transparent 83%,#020e1770)}.night.clean #hud{background:none}
 @media(max-width:720px){.tools #moon{font-size:12px;padding-inline:10px}.tools #moon svg{display:none}#home span{display:none}}@media(max-width:415px){.tools{gap:4px}#home strong{letter-spacing:1px;font-size:16px}#home svg{display:none}.tools #moon{padding-inline:8px}}
+
+@media(max-width:1080px){footer>button span{display:none}nav button{padding-inline:clamp(4px,1.25vw,14px);letter-spacing:0}}
+@media(max-width:600px){footer{gap:5px}footer nav{min-width:0;display:grid;grid-template-columns:repeat(7,1fr);max-width:none;flex:1}footer nav button{padding:12px 0;font-size:clamp(11px,3.22vw,14px);white-space:nowrap}footer>button{padding-inline:7px;min-width:34px}}

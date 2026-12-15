@@ -29,7 +29,7 @@ function mode(){const fly=game.nav.flying;$('#fly span').textContent=fly?'飞行
 function clean(is){hiddenUI=is;document.body.classList.toggle('clean',is);$('#restore').hidden=!is;canvas.focus()}
 $('#restore').onclick=()=>clean(false);$('#clean').onclick=()=>clean(true);
 $('#fly').onclick=()=>{game.nav.setFly(!game.nav.flying);mode();toast('#hint',game.nav.flying?(touch?'右手仰视或俯视，左手前推升降':'飞行中　·　E 上升　Q 下降　F 落地'):'步行中　·　沿石阶走进大殿')};
-const sights=['雪院','殿前','彩塑','飞檐','云山'];
+const sights=['雪院','殿前','彩塑','飞檐','云山','转角','古匾'];
 function select(i,fast=false){
  const cut=!fast&&!reduce&&(selected>=3||i>=3||Math.abs(game.camera.position.x)>9||game.camera.position.z<0);
  const jump=()=>{game.jump(i,reduce||fast||cut);selected=i;$$('nav button').forEach((b,j)=>b.setAttribute('aria-current',String(i===j)));mode();$('#focus').hidden=true};
@@ -41,7 +41,7 @@ function back(){if(!live){gallery(0);return}game.play(false);clean(false);live=f
 $('#home').onclick=back;
 function progress(n){if(waiting){$('#progress i').style.width=Math.floor(n*96)+'%';$('#status').textContent=`${n>.96?'点亮殿灯':n>.8?'安放彩塑':n>.4?'铺开雪院':'载入山林'}　${Math.round(n*96)}%`}}
 async function load(){
- if(!task)task=import('./scene.js?v=moon1214').then(m=>m.build(canvas,lite,progress,name=>toast('#focus',name,3500))).then(g=>{game=g;return g});return task;
+ if(!task)task=import('./scene.js?v=eaves1215v1').then(m=>m.build(canvas,lite,progress,name=>toast('#focus',name,3500))).then(g=>{game=g;return g});return task;
 }
 async function enter(){
  if(waiting||live)return;waiting=true;start.disabled=true;$('#start span').textContent='准备中';$('#status').hidden=false;$('#progress').style.display='block';progress(0);
@@ -51,7 +51,7 @@ async function enter(){
 }
 start.onclick=enter;
 document.addEventListener('keydown',e=>{if(guide.open||e.altKey||e.metaKey||e.ctrlKey||e.repeat)return;
- if(live){if(e.code==='KeyH')clean(!hiddenUI);if(e.key==='Escape')clean(false);if(e.code==='KeyF')$('#fly').click();if(/^[1-5]$/.test(e.key))select(+e.key-1)}else if(e.key==='Enter'&&e.target===document.body)enter();else if(e.key==='ArrowLeft'||e.key==='ArrowRight')gallery(page+(e.key==='ArrowLeft'?-1:1));
+ if(live){if(e.code==='KeyH')clean(!hiddenUI);if(e.key==='Escape')clean(false);if(e.code==='KeyF')$('#fly').click();if(/^[1-7]$/.test(e.key))select(+e.key-1)}else if(e.key==='Enter'&&e.target===document.body)enter();else if(e.key==='ArrowLeft'||e.key==='ArrowRight')gallery(page+(e.key==='ArrowLeft'?-1:1));
 });
 for(const b of $$('button')){if(!b.getAttribute('aria-label')&&b.title)b.setAttribute('aria-label',b.title);b.addEventListener('click',()=>{if(live&&!guide.open)canvas.focus({preventScroll:true})})}
 canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();back();$('#status').hidden=false;$('#status').textContent='显存不足，请切换到流畅画质';start.onclick=()=>location.reload()});

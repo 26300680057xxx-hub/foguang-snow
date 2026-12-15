@@ -1,4 +1,4 @@
-import {createNight} from './moon.js?v=moon1214';
+import {createNight} from './moon.js?v=eaves1215v1';
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
@@ -8,7 +8,7 @@ import {createWeather} from './weather.js';
 import {createNavigator} from './navigation.js';
 import {loadTerrain} from './landscape.js';
 const V=(...v)=>new T.Vector3(...v);
-const poses=[[[0,-.67,56],[0,10.65,0]],[[0,1.86,23.3],[0,4.68,6]],[[0,2.68,7.97],[0,3.84,-1.5]],[[-17.4,11.26,18.35],[-7.3,10,7.5],true],[[12,32,44],[0,7,0],true]];
+const poses=[[[0,-.67,56],[0,10.65,0]],[[0,1.86,23.3],[0,4.68,6]],[[0,2.68,7.97],[0,3.84,-1.5]],[[-17.4,11.26,18.35],[-7.3,10,7.5],true],[[12,32,44],[0,7,0],true],[[22.85,2.12,14.69],[18.72,7.82,10.52],true],[[-2.65,5.35,15.22],[-.25,6.35,10.7],true]];
 function lamps(scene){
  const hemi=new T.HemisphereLight(0xe5ebff,0xd2c4b6,1.73);scene.add(hemi);
  const sun=new T.DirectionalLight(0xffedda,1.38);sun.position.set(27,51,19);sun.castShadow=true;
@@ -173,8 +173,15 @@ export async function build(canvas,lite,progress,notice){
  if(!lite&&m.map&&m.name.includes('木')){m.bumpMap=m.map;m.bumpScale=.012;m.roughness=.68}
  });
  const night=createNight(scene,renderer,camera,lite);
+ const plaque=[...details].find(m=>m.name.includes('c72fd'));
+ if(plaque){
+  const base=plaque.color.clone();let wasNight=null;
+  if(!lite&&plaque.map){plaque.bumpMap=plaque.map;plaque.bumpScale=.0035}
+  plaque.roughness=.79;
+  night.tint=()=>{if(wasNight===night.active)return;wasNight=night.active;plaque.color.copy(base);if(wasNight)plaque.color.multiply(new T.Color(.68,.53,.39))};
+ }
  const nav=createNavigator(camera,canvas,terrain);let index=0,playing=false,snowing=true,raf,then=0,clock=0,scale=1,lastChange=0,avg=0,frames=0;
- const resize=()=>{camera.aspect=innerWidth/innerHeight;camera.fov=Math.max(45,Math.min(81,2*Math.atan(.72/camera.aspect)*180/Math.PI));camera.updateProjectionMatrix();renderer.setPixelRatio(Math.min(devicePixelRatio,lite?1.05:1.65,Math.sqrt((lite?1040000:2740000)/(innerWidth*innerHeight)))*scale);renderer.setSize(innerWidth,innerHeight,false)};
+ const resize=()=>{camera.aspect=innerWidth/innerHeight;camera.fov=Math.max(45,Math.min(81,2*Math.atan(.72/camera.aspect)*180/Math.PI));camera.updateProjectionMatrix();renderer.setPixelRatio(Math.min(devicePixelRatio,lite?1.05:1.65,Math.sqrt((lite?780000:2400000)/(innerWidth*innerHeight)))*scale);renderer.setSize(innerWidth,innerHeight,false)};
  function jump(i,instant=false){index=i;const [position,target,fly=false]=poses[i];nav.go(position,target,fly,instant);}
  resize();jump(0,true);window.addEventListener('resize',resize);nav.setEnabled(false);
  function draw(t){
@@ -183,12 +190,19 @@ export async function build(canvas,lite,progress,notice){
   row.visible=(Math.abs(p.x)<17&&Math.abs(p.z)<9)||(Math.abs(p.x)<2.6+p.z*.23&&p.z<75&&p.z>0&&p.y<7);
   const aft=T.MathUtils.smoothstep(p.z,8.4,36);
   for(const m of paint){m.color.copy(m.userData.base).multiplyScalar(1-.77*aft);m.color.b*=1-.45*aft;m.color.g*=1-.21*aft;m.emissiveIntensity=1-aft*.88}
-  weather.setSnow(snowing&&forest.visible);tick(t,camera,night.active);night.render(t);
+  night.tint?.();weather.setSnow(snowing&&forest.visible);tick(t,camera,night.active);night.render(t);
  }
  function loop(now){
   if(!playing)return;raf=requestAnimationFrame(loop);
   const dt=Math.min((now-then)/1000,.16);if(dt<1/(nav.moving?75:30)-.001)return;then=now;clock+=dt;nav.update(dt);weather.update(dt);
-  if(nav.moving&&!nav.traveling){avg+=dt;frames++;if(frames>23&&now-lastChange>1800){const fps=frames/avg;frames=avg=0;const next=fps<24?Math.max(.65,scale-.09):fps>48?Math.min(1,scale+.06):scale;if(next!==scale){scale=next;resize();lastChange=now}}}
+  if(document.hidden||now-lastChange<1600){frames=avg=0}
+  else if(nav.moving||nav.traveling||dt>.055){
+   avg+=dt;frames++;
+   if(frames>=24){const fps=frames/avg;frames=avg=0;
+    const next=fps<25?Math.max(lite ? .62 : .70,scale-.10):fps>52?Math.min(1,scale+.05):scale;
+    if(next!==scale){scale=next;resize();lastChange=now}
+   }
+  }
   draw(clock);
  }
  let anchor;canvas.addEventListener('pointerdown',e=>{anchor=[e.clientX,e.clientY]});canvas.addEventListener('pointerup',e=>{
